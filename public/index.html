@@ -94,6 +94,15 @@ table.st td,table.st th{padding:4px 8px;border-bottom:1px solid var(--line);text
 table.st td:first-child,table.st th:first-child{text-align:left}
 table.st th{font-weight:500;color:var(--muted)}
 .confirm{max-width:420px}
+.tour{position:fixed;inset:0;z-index:30}
+.tour .hole{position:fixed;border-radius:10px;box-shadow:0 0 0 9999px rgba(8,12,18,.62);outline:2px solid var(--accent);pointer-events:none;transition:left .2s,top .2s,width .2s,height .2s}
+.tour .card{position:fixed;width:min(350px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px;display:grid;gap:8px;box-shadow:0 12px 32px rgba(0,0,0,.28)}
+.tour h3{font-family:var(--display);font-size:15px;margin:0}
+.tour p{margin:0}
+.tour ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.tour .step{font-family:var(--mono);font-size:11px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){ .tour .hole{transition:none} }
+@media print{ #tourRoot{display:none!important} }
 #printSheet{display:none}
 @media print{
   @page{size:A3 landscape;margin:8mm}
@@ -139,6 +148,7 @@ table.st th{font-weight:500;color:var(--muted)}
         <button id="snap" aria-pressed="true" title="Snap movement to 5 cm">Snap 5 cm</button>
         <button id="orig" aria-pressed="false" title="Show the original drawing underneath as a reference">Original drawing</button>
       </div>
+      <button class="btn" id="help" title="Show the short tour again">Help</button>
       <button class="btn" id="print" hidden title="Opens the print dialog. Choose Save as PDF there to download a PDF.">Print / PDF</button>
     </div>
   </header>
@@ -178,7 +188,7 @@ table.st th{font-weight:500;color:var(--muted)}
         <h2>Selection</h2>
         <div id="inspector"></div>
       </section>
-      <section>
+      <section id="vSection">
         <h2>Versions</h2>
         <div class="row" style="padding:0 12px 8px">
           <button class="btn primary" id="save">Save</button>
@@ -210,6 +220,7 @@ table.st th{font-weight:500;color:var(--muted)}
 </div>
 <div id="modalRoot"></div>
 <div id="printSheet"></div>
+<div id="tourRoot"></div>
 
 <script>
 (function(){
@@ -508,6 +519,7 @@ function setTool(t){ tool=t; $("tSelect").setAttribute("aria-pressed",t==="selec
   stage.classList.toggle("pan",t==="pan"); stage.classList.toggle("measure",t==="measure"); if(t!=="measure"){ measure=null; drawOverlay(); } }
 window.addEventListener("keydown", e=>{
   const tag=(e.target.tagName||"").toLowerCase(); if(tag==="input"||tag==="select"||tag==="textarea") return;
+  if(tourAt>=0) return;
   if(document.querySelector(".modal")){ if(e.key==="Escape") closeModal(); return; }
   const mod=e.ctrlKey||e.metaKey, k=e.key.toLowerCase();
   if(k===" "){ spaceDown=true; e.preventDefault(); return; }
@@ -697,6 +709,42 @@ function printPlan(){
 }
 if(API){ $("print").hidden=false; $("print").addEventListener("click", printPlan); }
 
+/* ---------- first-visit tour ---------- */
+const TOUR=[
+  {q:null, h:"Plan the 4th floor", b:`<p>This is Nedre Vollgate 11 with the furniture as drawn today. Move things around to try your own layout.</p><p>Nothing you do here changes anyone else's version. The tour takes under a minute.</p>`},
+  {q:".stagewrap", h:"Move and rotate", b:`<ul><li><b>Click</b> a piece to select it, then <b>drag</b> to move it.</li><li>Drag the round handle to rotate, or press <kbd>R</kbd>.</li><li>Desk clusters and tables with chairs move as one. <b>Double-click</b> to pick a single piece.</li><li>Drag on empty floor to select several pieces.</li></ul>`},
+  {q:".tools", h:"Select, pan and measure", b:`<ul><li><b>Select</b> is the normal mode.</li><li><b>Pan</b> drags the plan around. You can also hold <kbd>Space</kbd> and drag. <b>Scroll</b> to zoom.</li><li><b>Measure</b>: drag a line to read a distance in metres, for example a passage width.</li><li><b>Undo</b> takes back any change.</li></ul>`},
+  {q:"aside.side", h:"Add furniture", b:`<p>Click a piece in the library to drop it in the middle of the view, or drag it straight onto the plan.</p><p>All pieces are at true size. Desks are 1200 × 800 mm.</p>`},
+  {q:"#inspector", h:"Adjust the selection", b:`<p>With a piece selected, this panel lets you type an exact size and angle, add a label, duplicate or remove it.</p><ul><li><kbd>Ctrl</kbd><kbd>D</kbd> duplicate</li><li><kbd>Del</kbd> remove</li><li><kbd>←↑↓→</kbd> nudge 5 cm</li><li><kbd>Ctrl</kbd><kbd>Z</kbd> undo</li></ul>`},
+  {q:"#vSection", h:"Save and compare versions", b:`<ul><li><b>Save as new version</b> keeps your layout under a name. The first time, you enter your name and company.</li><li>Everyone sees all versions. Only you can change yours.</li><li><b>Outline</b> draws another version over the plan. <b>Compare</b> shows two side by side.</li>${API?`<li><b>Print / PDF</b> in the top bar exports the plan.</li>`:""}</ul>`}
+];
+let tourAt=-1;
+function tourPlace(){
+  if(tourAt<0) return; const st=TOUR[tourAt], t=st.q?document.querySelector(st.q):null, hole=document.querySelector(".tour .hole"), card=document.querySelector(".tour .card"); if(!hole||!card) return;
+  const vw=window.innerWidth, vh=window.innerHeight, cw=card.offsetWidth, ch=card.offsetHeight; let x,y;
+  if(!t){ hole.style.cssText=`left:${vw/2}px;top:${vh/2}px;width:0;height:0;outline:none`; x=(vw-cw)/2; y=(vh-ch)/2; }
+  else { const r=t.getBoundingClientRect(), l=Math.max(6,r.left-4), tp=Math.max(6,r.top-4), rt=Math.min(vw-6,r.right+4), bt=Math.min(vh-6,r.bottom+4);
+    hole.style.cssText=`left:${l}px;top:${tp}px;width:${Math.max(0,rt-l)}px;height:${Math.max(0,bt-tp)}px`;
+    if(vw<860){ x=(vw-cw)/2; y=((tp+bt)/2>vh/2)?12:vh-ch-12; }
+    else if(rt-l>vw*.5){ x=l+18; y=tp+18; }
+    else if(rt+14+cw<vw){ x=rt+14; y=tp; }
+    else if(l-14-cw>0){ x=l-14-cw; y=tp; }
+    else { x=Math.min(vw-cw-12,Math.max(12,l)); y=bt+14; } }
+  card.style.left=Math.max(12,Math.min(vw-cw-12,x))+"px"; card.style.top=Math.max(12,Math.min(vh-ch-12,y))+"px";
+}
+function tourShow(i){
+  tourAt=i; const st=TOUR[i], last=i===TOUR.length-1;
+  $("tourRoot").innerHTML=`<div class="tour" role="dialog" aria-modal="true" aria-label="How to use the planner"><div class="hole"></div><div class="card"><span class="step">${i+1} / ${TOUR.length}</span><h3>${st.h}</h3>${st.b}
+    <div class="row" style="margin-top:4px"><button class="btn sm" id="tourSkip">${last?"Close":"Skip"}</button><span class="grow"></span>${i?`<button class="btn sm" id="tourBack">Back</button>`:""}<button class="btn primary sm" id="tourNext">${last?"Start planning":"Next"}</button></div></div></div>`;
+  $("tourSkip").addEventListener("click",tourEnd); $("tourNext").addEventListener("click",()=>last?tourEnd():tourShow(i+1)); if(i) $("tourBack").addEventListener("click",()=>tourShow(i-1));
+  const t=st.q?document.querySelector(st.q):null; if(t&&t.scrollIntoView) t.scrollIntoView({block:"nearest"});
+  tourPlace(); requestAnimationFrame(tourPlace); $("tourNext").focus();
+}
+function tourEnd(){ tourAt=-1; $("tourRoot").innerHTML=""; lsSet("nv11.tour",1); }
+window.addEventListener("resize",tourPlace);
+window.addEventListener("keydown",e=>{ if(tourAt<0) return; if(e.key==="Escape") tourEnd(); else if(e.key==="ArrowRight"&&tourAt<TOUR.length-1) tourShow(tourAt+1); else if(e.key==="ArrowLeft"&&tourAt>0) tourShow(tourAt-1); });
+$("help").addEventListener("click",()=>tourShow(0));
+
 /* ---------- toolbar ---------- */
 $("tSelect").addEventListener("click", ()=>setTool("select"));
 $("tPan").addEventListener("click", ()=>setTool("pan"));
@@ -711,6 +759,7 @@ $("zIn").addEventListener("click", ()=>zoomAt(null,1.3)); $("zOut").addEventList
   const d=lsGet(LS_D);
   if(d&&Array.isArray(d.items)&&d.items.length&&(d.dirty||d.id)){ items=validItems(d.items); cur={id:d.id||null,name:String(d.name||BASE_NAME).slice(0,70),dirty:!!d.dirty}; }
   refresh(); drawGhost(); fit();
+  if(!lsGet("nv11.tour")) setTimeout(()=>{ if(tourAt<0&&!document.querySelector(".modal")) tourShow(0); },600);
   if(window.ResizeObserver) new ResizeObserver(()=>{ if(!boot.done){ fit(); boot.done=true; } else applyView(); }).observe(stage);
 })();
 })();
