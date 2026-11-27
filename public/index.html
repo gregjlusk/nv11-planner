@@ -557,6 +557,7 @@ const API = window.NV11_API || null;         // set on the hosted copy: versions
 let me = lsGet("nv11.me");                   // {name, company, key} of the person using this browser
 if(!(me&&me.name&&me.key)) me=null;
 let coFilter="";
+let synced=false;
 const apiHeaders = () => ({"content-type":"application/json","x-owner-key":(me&&me.key)||""});
 async function apiLoad(){ const r=await fetch(API,{headers:apiHeaders(),cache:"no-store"}); if(!r.ok) throw {code:"http"}; const j=await r.json(); storeMode="shared"; storeErr=""; setVersions(Array.isArray(j.versions)?j.versions:[]); }
 function ensureMe(then){
@@ -572,7 +573,10 @@ function ensureMe(then){
 }
 const cleanItems = list => list.map(i=>{ const o={id:String(i.id),t:i.t,x:+i.x,y:+i.y,w:+i.w,h:+i.h,r:+i.r}; if(i.label) o.label=String(i.label).slice(0,40); if(i.g) o.g=String(i.g); return o; });
 function validItems(list){ return Array.isArray(list) ? list.filter(i=>i&&TYPES[i.t]&&isFinite(i.x)&&isFinite(i.y)&&isFinite(i.w)&&isFinite(i.h)).map(i=>{ const o={id:String(i.id||newId()),t:i.t,x:+i.x,y:+i.y,w:Math.max(.1,Math.min(30,+i.w)),h:Math.max(.1,Math.min(30,+i.h)),r:+i.r||0}; if(i.label) o.label=String(i.label).slice(0,40); if(i.g) o.g=String(i.g); return o; }) : []; }
-function setVersions(list){ versions=list.map(v=>({id:v.id,name:String(v.name||"Untitled").slice(0,60),items:validItems(v.items),updatedAt:String(v.updatedAt||""),author:String(v.author||"").slice(0,40),company:String(v.company||"").slice(0,40),mine:v.mine!==false})).sort((a,b)=>a.updatedAt<b.updatedAt?1:-1); drawVersions(); drawHeader(); }
+function setVersions(list){ versions=list.map(v=>({id:v.id,name:String(v.name||"Untitled").slice(0,60),items:validItems(v.items),updatedAt:String(v.updatedAt||""),author:String(v.author||"").slice(0,40),company:String(v.company||"").slice(0,40),mine:v.mine!==false})).sort((a,b)=>a.updatedAt<b.updatedAt?1:-1);
+  if(!synced){ synced=true; // first answer from the store: bring a reopened, unchanged version up to date
+    const v=cur.id&&!cur.dirty&&versions.find(x=>x.id===cur.id); if(v){ items=validItems(clone(v.items)); cur.name=v.name; saveDraft(); refresh(); } }
+  drawVersions(); drawHeader(); }
 async function storeSave(id, doc){
   if(API){ const r=await fetch(API+"?id="+encodeURIComponent(id),{method:"PUT",headers:apiHeaders(),body:JSON.stringify(Object.assign({author:me.name,company:me.company},doc))}); if(!r.ok) throw {code:r.status===403?"not_owner":r.status===409?"quota_exceeded":"http"}; await apiLoad(); return; }
   if(db){ await db.collection("layouts").doc(id).set(doc); return; }
@@ -705,7 +709,7 @@ $("zIn").addEventListener("click", ()=>zoomAt(null,1.3)); $("zOut").addEventList
 /* ---------- boot ---------- */
 (function boot(){
   const d=lsGet(LS_D);
-  if(d&&Array.isArray(d.items)&&d.items.length&&d.dirty){ items=validItems(d.items); cur={id:d.id||null,name:String(d.name||BASE_NAME).slice(0,70),dirty:true}; }
+  if(d&&Array.isArray(d.items)&&d.items.length&&(d.dirty||d.id)){ items=validItems(d.items); cur={id:d.id||null,name:String(d.name||BASE_NAME).slice(0,70),dirty:!!d.dirty}; }
   refresh(); drawGhost(); fit();
   if(window.ResizeObserver) new ResizeObserver(()=>{ if(!boot.done){ fit(); boot.done=true; } else applyView(); }).observe(stage);
 })();
