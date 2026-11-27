@@ -94,6 +94,17 @@ table.st td,table.st th{padding:4px 8px;border-bottom:1px solid var(--line);text
 table.st td:first-child,table.st th:first-child{text-align:left}
 table.st th{font-weight:500;color:var(--muted)}
 .confirm{max-width:420px}
+#printSheet{display:none}
+@media print{
+  @page{size:A3 landscape;margin:8mm}
+  html,body{height:auto!important;background:#fff!important}
+  .app,#modalRoot{display:none!important}
+  #printSheet{display:block;color:#111;font-family:var(--body);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printSheet svg{width:318.8mm;height:258.8mm;display:block}
+  .ph{display:flex;justify-content:space-between;align-items:baseline;gap:8mm;font-size:9pt;margin:0 0 2mm}
+  .ph h1{font-family:var(--display);font-size:13pt;margin:0}
+  .ph b{font-weight:600}
+}
 /* drawing styles */
 .it{cursor:move}
 .it *{vector-effect:non-scaling-stroke}
@@ -128,6 +139,7 @@ table.st th{font-weight:500;color:var(--muted)}
         <button id="snap" aria-pressed="true" title="Snap movement to 5 cm">Snap 5 cm</button>
         <button id="orig" aria-pressed="false" title="Show the original drawing underneath as a reference">Original drawing</button>
       </div>
+      <button class="btn" id="print" hidden title="Opens the print dialog. Choose Save as PDF there to download a PDF.">Print / PDF</button>
     </div>
   </header>
 
@@ -197,6 +209,7 @@ table.st th{font-weight:500;color:var(--muted)}
   </div>
 </div>
 <div id="modalRoot"></div>
+<div id="printSheet"></div>
 
 <script>
 (function(){
@@ -667,6 +680,18 @@ function openCompare(){
   $("cA").addEventListener("change",draw); $("cB").addEventListener("change",draw); draw();
 }
 $("compare").addEventListener("click", openCompare);
+
+/* ---------- print / PDF (hosted copy only: the Claude viewer blocks printing) ---------- */
+function printPlan(){
+  const s=statsOf(items), d=new Date().toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+  const body=itemsSvg(items,false).replace(/url\(#rugdots\)/g,"url(#rugdotsP)").replace(/url\(#hatch\)/g,"url(#hatchP)");
+  $("printSheet").innerHTML=`<div class="ph"><h1>Nedre Vollgate 11 · 4. etasje</h1><b id="phName"></b><span>${s.desks} desks · ${s.chairs} task chairs · ${s.soft} soft seats</span><span>1:150 on A3 at 100 % · ${d}</span></div>
+    <svg viewBox="40 30 1540 1250" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="rugdotsP" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".45" fill="#9aa1ab"/></pattern><pattern id="hatchP" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#8b929c" stroke-width="1"/></pattern></defs>
+    <rect x="0" y="0" width="1600" height="1300" fill="#fff"/><image href="plan-clean.png" x="0" y="0" width="1600" height="1300"/>${body}</svg>`;
+  $("phName").textContent=cur.name+(cur.dirty?" (unsaved changes)":"")+(me&&cur.id?"":"");
+  setTimeout(()=>window.print(),150);
+}
+if(API){ $("print").hidden=false; $("print").addEventListener("click", printPlan); }
 
 /* ---------- toolbar ---------- */
 $("tSelect").addEventListener("click", ()=>setTool("select"));
