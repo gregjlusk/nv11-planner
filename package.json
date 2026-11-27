@@ -1,0 +1,1 @@
+{ "name": "nv11-planner", "private": true, "type": "module", "dependencies": { "@vercel/blob": "latest" } }
