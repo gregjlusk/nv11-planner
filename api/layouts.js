@@ -1,7 +1,7 @@
 import { put, list, get, del } from '@vercel/blob';
 import { createHash } from 'node:crypto';
 
-const TYPES = new Set(['desk','chair','table','megler','fold','round','coffee','stool','lounge','armchair','highback','sofa','bench','rug','screen','shelf','storage','plant']);
+const TYPES = new Set(['desk','chair','table','megler','fold','round','coffee','stool','lounge','armchair','highback','sofa','bench','rug','screen','shelf','storage','plant','ottoman','planter']);
 const MAX_VERSIONS = 300, MAX_BODY = 400000, MAX_ITEMS = 2500;
 const hash = k => createHash('sha256').update(String(k)).digest('hex');
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
