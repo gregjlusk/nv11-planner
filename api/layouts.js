@@ -1,7 +1,7 @@
 import { put, list, get, del } from '@vercel/blob';
 import { createHash } from 'node:crypto';
 
-const TYPES = new Set(['desk','chair','table','megler','fold','round','coffee','stool','lounge','armchair','highback','sofa','bench','rug','screen','shelf','storage','plant','ottoman','planter']);
+const TYPES = new Set(['desk','chair','table','megler','fold','round','coffee','stool','lounge','armchair','highback','sofa','bench','rug','screen','shelf','storage','plant','ottoman','planter','arcsofa']);
 const MAX_VERSIONS = 300, MAX_BODY = 400000, MAX_ITEMS = 2500;
 const hash = k => createHash('sha256').update(String(k)).digest('hex');
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -38,7 +38,7 @@ export default {
       if (request.method === 'GET') {
         const { blobs } = await list({ prefix: 'layouts/', limit: 1000 });
         const docs = await Promise.all(blobs.map(b => readDoc(b.pathname).then(d => d && { id: b.pathname.slice(8, -5), d })));
-        const versions = docs.filter(Boolean).map(({ id, d }) => ({ id, name: d.name, author: d.author, company: d.company, updatedAt: d.updatedAt, items: d.items, mine: !!keyHash && d.keyHash === keyHash }));
+        const versions = docs.filter(Boolean).map(({ id, d }) => ({ id, name: d.name, author: d.author, company: d.company, updatedAt: d.updatedAt, floor: d.floor === '5' ? '5' : '4', items: d.items, mine: !!keyHash && d.keyHash === keyHash }));
         return json({ versions });
       }
 
@@ -62,7 +62,8 @@ export default {
           const { blobs } = await list({ prefix: 'layouts/', limit: 1000 });
           if (blobs.length >= MAX_VERSIONS) return json({ error: 'full' }, 409);
         }
-        const doc = { name, author, company, items, updatedAt: new Date().toISOString(), keyHash };
+        const floor = String(body.floor) === '5' ? '5' : '4';
+        const doc = { name, author, company, floor, items, updatedAt: new Date().toISOString(), keyHash };
         await put(pathOf(id), JSON.stringify(doc), { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json' });
         return json({ ok: true });
       }
