@@ -236,7 +236,7 @@ const FLOORS = {
 
 /* ---------- catalogue ---------- */
 const TYPES = {
-  desk:{n:"Desk"}, chair:{n:"Task chair"}, table:{n:"Table"}, megler:{n:"Trading table"}, fold:{n:"Folding table"},
+  desk:{n:"Desk"}, chair:{n:"Task chair"}, table:{n:"Table"}, megler:{n:"Oval table"}, fold:{n:"Folding table"},
   round:{n:"Round table"}, coffee:{n:"Coffee table"}, stool:{n:"Stool"}, lounge:{n:"Lounge chair"}, armchair:{n:"Armchair"},
   highback:{n:"High-back chair"}, sofa:{n:"Sofa"}, bench:{n:"Bench"}, rug:{n:"Rug"}, screen:{n:"Screen"},
   arcsofa:{n:"Curved sofa"}, shelf:{n:"Shelf divider"}, storage:{n:"Storage"}, plant:{n:"Plant"}, ottoman:{n:"Daybed"}, planter:{n:"Planter"}
@@ -257,6 +257,16 @@ function tableSet(w,h,n){
 function seatedTable(w,h,n,seat,sz){   // table with n seats along each long side
   const out=[P("table",w,h)], step=w/n;
   for(let i=0;i<n;i++){ const x=-w/2+step*(i+.5); out.push(P(seat,sz,sz,x,-h/2-sz*.55,180)); out.push(P(seat,sz,sz,x,h/2+sz*.55,0)); }
+  return out;
+}
+function ringSet(d,n,seat,sz,a0){   // round table with n seats facing the centre
+  const out=[P("round",d,d)], rr=d/2+sz*.55;
+  for(let i=0;i<n;i++){ const a=(a0+i*360/n)*Math.PI/180; out.push(P(seat,sz,sz,Math.cos(a)*rr,Math.sin(a)*rr,a0+i*360/n-90)); }
+  return out;
+}
+function benchDesk(n){   // two facing rows of n desks with a spine between them
+  const dw=1.22, dd=.95, sp=.2, out=[P("screen",dw*n,sp)];
+  for(let i=0;i<n;i++){ const x=-dw*n/2+dw*(i+.5); out.push(P("desk",dw,dd,x,-(sp+dd)/2),P("desk",dw,dd,x,(sp+dd)/2),P("chair",.55,.55,x,-sp/2-dd-.32,180),P("chair",.55,.55,x,sp/2+dd+.32,0)); }
   return out;
 }
 const LIB = [
@@ -328,7 +338,27 @@ const LIB = [
     {n:"Bookshelf, short",d:"2250 × 310",p:[P("shelf",2.25,.31)]},
     {n:"Lockers + whiteboard",d:"2700 × 390",p:[P("storage",2.7,.39)]},
     {n:"Low lockers",d:"2600 × 320",p:[P("storage",2.6,.32)]},
-    {n:"Storage unit",d:"2200 × 360",p:[P("storage",2.2,.36)]}]]
+    {n:"Storage unit",d:"2200 × 360",p:[P("storage",2.2,.36)]}]],
+  ["Anorak furniture",[   // from Radius' 3rd-floor plan (A20-03, rev. E), the Anorak zone; vector PDF at exact 1:100
+    {n:"Desk cluster of 6",d:"1600 × 3600",p:clusterParts(2,3)},
+    {n:"Desk cluster of 4",d:"1600 × 2600",p:clusterParts(2,2,1.3)},
+    {n:"Bench desk for 6",d:"3650 × 2100",p:benchDesk(3)},
+    {n:"Bench desk for 12",d:"7300 × 2100",p:benchDesk(6)},
+    {n:"Long table for 8",d:"5750 × 1650",p:seatedTable(5.75,1.65,4,"chair",.55)},
+    {n:"Oval table + 4 chairs",d:"2700 × 1150",p:[P("megler",2.7,1.15),P("chair",.55,.55,-.42,-.88,180),P("chair",.55,.55,.42,-.88,180),P("chair",.55,.55,-.42,.88,0),P("chair",.55,.55,.42,.88,0)]},
+    {n:"Meeting table for 7",d:"2600 × 900",p:seatedTable(2.6,.9,3,"chair",.55).concat([P("chair",.55,.55,-1.6,0,90)])},
+    {n:"Round table + 4 chairs",d:"Ø 1400",p:ringSet(1.4,4,"chair",.55,45)},
+    {n:"Round table + 6 chairs",d:"Ø 1850",p:ringSet(1.85,6,"chair",.55,30)},
+    {n:"Round table + 5 armchairs",d:"Ø 1300",p:ringSet(1.3,5,"armchair",.6,-90)},
+    {n:"Round table + 6 armchairs",d:"Ø 1900",p:ringSet(1.9,6,"armchair",.65,-90)},
+    {n:"Sofa",d:"1800 × 750",p:[P("sofa",1.8,.75)]},
+    {n:"Coffee table",d:"1100 × 450",p:[P("coffee",1.1,.45)]},
+    {n:"Lounge group",d:"1800 × 2300",p:[P("sofa",1.8,.75,0,-.75),P("coffee",1.1,.45,0,.05),P("lounge",.75,.75,-.5,.9,20),P("lounge",.75,.75,.5,.9,340)]},
+    {n:"2 lounge chairs + table",d:"800 × 2100",p:[P("lounge",.8,.8,0,-.65,180),P("round",.55,.55),P("lounge",.8,.8,0,.65,0)]},
+    {n:"Armchair, square",d:"800 × 800",p:[P("armchair",.8,.8)]},
+    {n:"Pouf block",d:"750 × 1100",p:[P("ottoman",.75,1.1)]},
+    {n:"Low bookshelf divider",d:"2250 × 350",p:[P("shelf",2.25,.35)]},
+    {n:"Bookshelf divider",d:"2400 × 300",p:[P("shelf",2.4,.3)]}]]
 ];
 
 /* ---------- drawing a piece (local px, centred, front = up) ---------- */
